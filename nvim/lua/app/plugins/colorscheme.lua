@@ -9,7 +9,7 @@ end
 -- "favo-honey", "favo-wax", "favo-smoke" or "favo-veil" for favo's theme,
 -- "barro-slate" or "barro-kaolin" for barro's, "lila-dusk" or "lila-petal" for lila's,
 -- "" for Dracula Pro when it is installed
-local theme = "lila-dusk"
+local theme = "barro-slate"
 
 local dracula_pro_path = vim.fn.stdpath("data") .. "/themes/dracula_pro"
 local has_dracula_pro = vim.fn.filereadable(dracula_pro_path .. "/colors/dracula_pro.vim") == 1
@@ -61,7 +61,7 @@ return {
           dracula_pro_van_helsing
       ]]
       vim.g.dracula_colorterm = 0
-      vim.cmd("colorscheme dracula_pro_van_helsing")
+      vim.cmd("colorscheme dracula_pro")
       vim.cmd([[
         " Default TS
         hi! link @type DraculaCyan

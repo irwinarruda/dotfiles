@@ -89,8 +89,8 @@
   "ui_font_size": 15,
   "theme": {
     "mode": "dark",
-    "light": "Favo Wax",
-    "dark": "Favo Smoke",
+    "light": "Lila Petal",
+    "dark": "Barro Slate",
   },
   "telemetry": {
     "metrics": true,
