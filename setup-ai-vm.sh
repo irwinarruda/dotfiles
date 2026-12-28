@@ -470,7 +470,7 @@ add_projects() {
   for repository in "${projects[@]}"; do
     folder="$ProjectsDirectory/${repository#*/}"
     [[ -d "$folder" ]] || git clone --quiet "https://github.com/$repository.git" "$folder"
-    (cd "$folder" && bun install >> "$LogFile" 2>&1) || has_failed=true
+    (cd "$folder" && bun install --frozen-lockfile >> "$LogFile" 2>&1) || has_failed=true
     answer="$(t3 project add "$folder" 2>&1)" || [[ "$answer" == *'already exists'* ]] || has_failed=true
     say "$folder"
   done
