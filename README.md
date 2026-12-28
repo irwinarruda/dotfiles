@@ -1,6 +1,17 @@
-# Vim Configs
+# Dotfiles
 
-Vim configs for the main editors I use. Some of them are more complex than others depending on how much I use the editor.
+Configs for the editors and terminals I use, and the script that sets up a new machine. Some of them are more complex than others depending on how much I use the tool.
+
+## New Ubuntu VM
+
+`setup-ai-vm.sh` turns a fresh Ubuntu VM into a headless machine for coding agents: Claude Code, Codex, Antigravity, [favo](https://github.com/irwinarruda/favo-cli), T3 Code, Tailscale, GitHub CLI, Docker, Node, nvm, Bun, this Neovim config, and the instructions and skills in [.agents](https://github.com/irwinarruda/.agents).
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/irwinarruda/dotfiles/main/setup-ai-vm.sh
+bash setup-ai-vm.sh
+```
+
+It asks what you want, installs it, and leaves every sign-in for the end. Run it again to add what is missing. It was tested on Ubuntu 22.04, 24.04 and 26.04.
 
 ## Neovim Config
 
@@ -12,11 +23,11 @@ Use Neovim 0.12 or newer. On Linux, the official [Neovim release archive](https:
 
 ```bash
 mkdir -p ~/Documents/CONFIGS ~/.config
-git clone https://github.com/irwinarruda/vim-config.git ~/Documents/CONFIGS/vim-config
-ln -s ~/Documents/CONFIGS/vim-config/nvim ~/.config/nvim
+git clone https://github.com/irwinarruda/dotfiles.git ~/Documents/CONFIGS/dotfiles
+ln -s ~/Documents/CONFIGS/dotfiles/nvim ~/.config/nvim
 ```
 
-If the checkout already exists, update it with `git -C ~/Documents/CONFIGS/vim-config pull --ff-only` instead of cloning. Back up an existing `~/.config/nvim` before creating the symlink.
+If the checkout already exists, update it with `git -C ~/Documents/CONFIGS/dotfiles pull --ff-only` instead of cloning. Back up an existing `~/.config/nvim` before creating the symlink.
 
 ### Linux prerequisites
 
