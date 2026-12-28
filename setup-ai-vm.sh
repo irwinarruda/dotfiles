@@ -53,6 +53,13 @@ fail() {
 
 has() { command -v "$1" > /dev/null 2>&1; }
 
+# say_version tool argument, which fails the step when the tool does not run.
+say_version() {
+  local version
+  version="$("$@")"
+  say "$1: ${version%%$'\n'*}"
+}
+
 # ask 'Question?' yes|no, where the second word is the default.
 ask() {
   local answer hint='[y/N]'
@@ -106,17 +113,18 @@ apt_update() {
 
 # add_apt_repository name key-url 'suite component' repository-url
 add_apt_repository() {
-  local key="/etc/apt/keyrings/$1.asc"
+  local download key="/etc/apt/keyrings/$1.asc"
   # The same repository twice, with two keys, breaks apt for the whole machine.
   if grep -rqsF "$4" /etc/apt/sources.list.d; then
     apt_update
     return
   fi
   # The keys come both armored and binary, and apt tells them apart by the name.
-  curl -fsSL --retry 3 "$2" -o "/tmp/$1.key"
-  grep -q 'BEGIN PGP' "/tmp/$1.key" || key="/etc/apt/keyrings/$1.gpg"
-  sudo install -D -m 0644 "/tmp/$1.key" "$key"
-  rm -f "/tmp/$1.key"
+  download="$(mktemp)"
+  curl -fsSL --retry 3 "$2" -o "$download"
+  grep -q 'BEGIN PGP' "$download" || key="/etc/apt/keyrings/$1.gpg"
+  sudo install -D -m 0644 "$download" "$key"
+  rm -f "$download"
   echo "deb [arch=$(dpkg --print-architecture) signed-by=$key] $4 $3" |
     sudo tee "/etc/apt/sources.list.d/$1.list" > /dev/null
   apt_update
@@ -172,6 +180,9 @@ continue_as_normal_user() {
     chmod 0440 "/etc/sudoers.d/90-$name"
   fi
   usermod -aG sudo "$name"
+  if $is_unattended && ! sudo -iu "$name" sudo -n true 2> /dev/null; then
+    fail "$name needs a password for sudo, and --yes cannot type it. Run this without --yes, or give $name sudo without a password."
+  fi
   home="$(getent passwd "$name" | cut -d: -f6)"
   if [[ -s /root/.ssh/authorized_keys && ! -s "$home/.ssh/authorized_keys" ]]; then
     install -d -m 0700 -o "$name" -g "$name" "$home/.ssh"
@@ -278,7 +289,7 @@ install_gh() {
     add_apt_repository github-cli https://cli.github.com/packages/githubcli-archive-keyring.gpg 'stable main' https://cli.github.com/packages
     apt_install gh
   fi
-  say "$(gh --version | head -1)"
+  say_version gh --version
 }
 
 node_major() { node -p 'process.versions.node.split(".")[0]' 2> /dev/null || echo 0; }
@@ -290,7 +301,7 @@ install_node() {
     add_apt_repository nodesource https://deb.nodesource.com/gpgkey/nodesource.gpg.key 'nodistro main' "https://deb.nodesource.com/node_$NodeMajor.x"
     apt_install nodejs
   fi
-  say "node $(node --version)"
+  say_version node --version
 }
 
 install_nvm() {
@@ -326,7 +337,7 @@ install_neovim() {
       tar xz -C "$folder" --strip-components=1
     ln -sfn "$folder/bin/nvim" "$HOME/.local/bin/nvim"
   fi
-  say "$(nvim --version | sed -n 1p)"
+  say_version nvim --version
 
   if ! has tree-sitter; then
     machine="$(dpkg --print-architecture)"
@@ -343,9 +354,10 @@ install_neovim() {
 
   [[ -d "$EditorDirectory" ]] || git clone --quiet "https://github.com/$EditorRepository.git" "$EditorDirectory"
   link "$EditorDirectory/nvim" "$HOME/.config/nvim"
-  # The plugins at the versions in lazy-lock.json.
-  [[ -d "$HOME/.local/share/nvim/lazy" ]] ||
-    nvim --headless '+Lazy! restore' +qa < /dev/null >> "$LogFile" 2>&1
+  # The plugins at the versions in lazy-lock.json. Lazy exits fine even when a
+  # download failed, so the second command checks that all of them are there.
+  nvim --headless '+Lazy! restore' +qa < /dev/null >> "$LogFile" 2>&1
+  nvim --headless '+lua for _, plugin in ipairs(require("lazy").plugins()) do if not vim.uv.fs_stat(plugin.dir) then print("missing " .. plugin.name) vim.cmd.cquit() end end' +qa < /dev/null >> "$LogFile" 2>&1
 }
 
 install_bun() {
@@ -355,14 +367,14 @@ install_bun() {
     ln -sfn "$HOME/.bun/bin/bun" "$HOME/.local/bin/bun"
     ln -sfn "$HOME/.bun/bin/bun" "$HOME/.local/bin/bunx"
   fi
-  say "bun $(bun --version)"
+  say_version bun --version
 }
 
 install_docker() {
   add_apt_repository docker https://download.docker.com/linux/ubuntu/gpg "$(ubuntu_codename) stable" https://download.docker.com/linux/ubuntu
   apt_install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   sudo usermod -aG docker "$USER"
-  say "$(docker --version)"
+  say_version docker --version
 }
 
 install_agents_repository() {
@@ -403,23 +415,23 @@ install_agents() {
 
 install_claude() {
   has claude || run_installer bash https://claude.ai/install.sh
-  say "$(claude --version)"
+  say_version claude --version
 }
 
 install_codex() {
   has codex || CODEX_NON_INTERACTIVE=1 run_installer sh https://chatgpt.com/codex/install.sh
-  say "$(codex --version)"
+  say_version codex --version
 }
 
 install_antigravity() {
   has agy || run_installer bash https://antigravity.google/cli/install.sh
-  say "agy $(agy --version)"
+  say_version agy --version
 }
 
 install_favo() {
   local account
   has favo || run_installer bash https://favo.irwinarruda.com/install.sh
-  say "favo $(favo --version)"
+  say_version favo --version
   favo hooks install > /dev/null
   for account in $favo_accounts; do
     favo add "$account" || warn "favo did not add $account."
@@ -429,7 +441,7 @@ install_favo() {
 install_t3() {
   local settings="$HOME/.t3/service.env"
   has t3 || T3CODE_CHANNEL="$T3Channel" run_installer sh https://t3.codes/install.sh
-  say "$(t3 --version)"
+  say_version t3 --version
 
   sudo loginctl enable-linger "$USER"
   if ! systemctl --user is-active --quiet t3code; then
@@ -449,7 +461,7 @@ install_tailscale() {
     add_apt_repository tailscale "https://pkgs.tailscale.com/stable/ubuntu/$(ubuntu_codename).noarmor.gpg" "$(ubuntu_codename) main" https://pkgs.tailscale.com/stable/ubuntu
     apt_install tailscale
   fi
-  say "tailscale $(tailscale version | head -1)"
+  say_version tailscale version
 }
 
 add_projects() {
@@ -458,7 +470,7 @@ add_projects() {
   for repository in "${projects[@]}"; do
     folder="$ProjectsDirectory/${repository#*/}"
     [[ -d "$folder" ]] || git clone --quiet "https://github.com/$repository.git" "$folder"
-    [[ -d "$folder/node_modules" ]] || (cd "$folder" && bun install >> "$LogFile" 2>&1) || has_failed=true
+    (cd "$folder" && bun install --frozen-lockfile >> "$LogFile" 2>&1) || has_failed=true
     answer="$(t3 project add "$folder" 2>&1)" || [[ "$answer" == *'already exists'* ]] || has_failed=true
     say "$folder"
   done
@@ -522,7 +534,7 @@ share_t3() {
   port="$(sed -n 's/^T3CODE_PORT=//p' "$HOME/.t3/service.env" 2> /dev/null | tail -1 || true)"
   port="${port:-$T3Port}"
   served="$(tailscale serve status 2> /dev/null || true)"
-  if [[ "$served" == *":$port"* ]]; then
+  if [[ "$served" =~ (127\.0\.0\.1|localhost):$port([^0-9]|$) ]]; then
     say 'already shared'
   elif [[ "$served" == *'|--'* ]]; then
     warn 'Tailscale already serves something else here, so T3 Code was not added.'
